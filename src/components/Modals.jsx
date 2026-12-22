@@ -58,7 +58,7 @@ export function HelpModal({ onClose }) {
           </Section>
 
           <Section title="Tools" color="#fcd34d">
-            <p><b className="text-white">Hint</b> (−{HINT_COST}) highlights a good swap and stays lit until you move. <b className="text-white">Shuffle</b> (−{SHUFFLE_COST}) rearranges the board. <b className="text-white">Catalyst</b> (−{CATALYST_COST}) turns a tile's 4 neighbours into copies of it. A tool needs at least one move left over.</p>
+            <p><b className="text-white">Hint</b> (−{HINT_COST}) highlights a good swap and stays lit until you move. If the match is more than one swap away, the log says what you're building toward. <b className="text-white">Shuffle</b> (−{SHUFFLE_COST}) rearranges the board. <b className="text-white">Catalyst</b> (−{CATALYST_COST}) turns a tile's 4 neighbours into copies of it. A tool needs at least one move left over.</p>
           </Section>
 
           <Section title="Sets" color="#c084fc">
