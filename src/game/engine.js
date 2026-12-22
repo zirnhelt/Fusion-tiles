@@ -524,8 +524,49 @@ export const applyCatalyst = (grid, r, c) => {
 
 // ── Hints ─────────────────────────────────────────────────────────────────────
 
-// 1) a move that matches now (or a fission), 2) the first swap of the best
-// 2-swap path, 3) the closest pair of the most common element as a "work here" nudge.
+// Fewest swaps that bring enough copies of one element together to match:
+// { swaps, z, count }, or null if nothing on the board has enough copies.
+const cheapestGather = (grid) => {
+  const range = getDepositionRange(grid);
+  const positions = {};
+  grid.forEach((row, i) => row.forEach((v, j) => { if (v) (positions[v] ||= []).push([i, j]); }));
+  const dist = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
+  let best = null;
+  const consider = (swaps, z, count) => { if (!best || swaps < best.swaps) best = { swaps, z, count }; };
+
+  for (const [key, list] of Object.entries(positions)) {
+    const z = Number(key);
+    const count = matchLength(z, range);
+    if (list.length < count) continue;
+    if (count === 2) {
+      // Forged tiles only have to touch
+      list.forEach((a, n) => list.slice(n + 1).forEach(b => consider(dist(a, b) - 1, z, count)));
+      continue;
+    }
+    // Others need three in a line: try every line, with every choice of tiles
+    for (let i = 0; i < GRID_SIZE; i++) {
+      for (let k = 0; k <= GRID_SIZE - 3; k++) {
+        for (const line of [[[i, k], [i, k + 1], [i, k + 2]], [[k, i], [k + 1, i], [k + 2, i]]]) {
+          const d = line.map(cell => list.map(tile => dist(tile, cell)));
+          for (let a = 0; a < list.length; a++) {
+            for (let b = 0; b < list.length; b++) {
+              if (b === a) continue;
+              for (let c = 0; c < list.length; c++) {
+                if (c !== a && c !== b) consider(d[0][a] + d[1][b] + d[2][c], z, count);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  return best;
+};
+
+// Always a swap that makes progress: 1) a move that matches now (or a fission),
+// 2) the first swap of the best 2-swap path, 3) the first swap toward the closest
+// match further off. Null when shuffling and then matching would be cheaper.
+// Path hints carry the goal: `count` tiles of `z` in `swaps` swaps.
 export const findHintMove = (grid) => {
   const swaps = allSwaps();
   let fission = null;
@@ -537,7 +578,7 @@ export const findHintMove = (grid) => {
   if (fission) return fission;
 
   const plain = (g, [a, b]) => classifySwap(g, a, b).type === 'swap';
-  let bestFirstSwap = null;
+  let bestPath = null;
   let bestMatchSize = 0;
   for (const [a, b] of swaps) {
     if (!plain(grid, [a, b])) continue;
@@ -545,33 +586,29 @@ export const findHintMove = (grid) => {
     for (const [c, d] of swaps) {
       if (a[0] === c[0] && a[1] === c[1] && b[0] === d[0] && b[1] === d[1]) continue;
       if (!plain(g1, [c, d])) continue;
-      const matches = findMatches(swapCells(g1, c, d));
+      const g2 = swapCells(g1, c, d);
+      const matches = findMatches(g2);
       if (matches.length > 0) {
         const size = matches.reduce((sum, m) => sum + m.length, 0);
-        if (size > bestMatchSize) { bestMatchSize = size; bestFirstSwap = [a, b]; }
+        if (size > bestMatchSize) {
+          const [r, col] = matches[0][0];
+          bestMatchSize = size;
+          bestPath = { cells: [a, b], type: 'path', z: g2[r][col], count: matches[0].length, swaps: 2 };
+        }
       }
     }
   }
-  if (bestFirstSwap) return { cells: bestFirstSwap, type: 'path' };
+  if (bestPath) return bestPath;
 
-  const positions = {};
-  for (let i = 0; i < GRID_SIZE; i++) {
-    for (let j = 0; j < GRID_SIZE; j++) {
-      const v = grid[i][j];
-      if (v) (positions[v] ||= []).push([i, j]);
+  const now = cheapestGather(grid);
+  if (!now) return null;
+  let best = null;
+  for (const [a, b] of swaps) {
+    if (!plain(grid, [a, b])) continue;
+    const next = cheapestGather(swapCells(grid, a, b));
+    if (next.swaps < now.swaps && (!best || next.swaps + 1 < best.swaps)) {
+      best = { cells: [a, b], type: 'path', z: next.z, count: next.count, swaps: next.swaps + 1 };
     }
   }
-  let bestPair = null;
-  let bestScore = -1;
-  for (const list of Object.values(positions)) {
-    if (list.length < 2) continue;
-    for (let a = 0; a < list.length; a++) {
-      for (let b = a + 1; b < list.length; b++) {
-        const dist = Math.abs(list[a][0] - list[b][0]) + Math.abs(list[a][1] - list[b][1]);
-        const s = list.length * 10 - dist;
-        if (s > bestScore) { bestScore = s; bestPair = [list[a], list[b]]; }
-      }
-    }
-  }
-  return bestPair ? { cells: bestPair, type: 'path' } : null;
+  return best && best.swaps <= SHUFFLE_COST + 1 ? best : null;
 };

@@ -652,13 +652,19 @@ export default function FusionTiles() {
   const showHint = () => {
     if (busy || gameOver || hint || moves <= E.HINT_COST) return;
     const h = E.findHintMove(grid);
-    if (!h) return;
+    if (!h) {
+      // Nothing worth pointing at, so no charge
+      sfx.dud();
+      pushLog('💡 NO MATCH IN REACH · TRY A SHUFFLE OR CATALYST');
+      return;
+    }
     turnsTaken.current += 1;
     setHint(h);
     setMoves(moves - E.HINT_COST);
     showDelta(-E.HINT_COST);
     sfx.select();
-    pushLog(`💡 HINT · −${E.HINT_COST} MOVE${E.HINT_COST === 1 ? '' : 'S'}`);
+    const goal = h.type === 'path' ? `: ${h.count}× ${sym(h.z)} IN ${h.swaps} SWAPS` : '';
+    pushLog(`💡 HINT${goal} · −${E.HINT_COST} MOVE${E.HINT_COST === 1 ? '' : 'S'}`);
   };
 
   const toggleCatalyst = () => {

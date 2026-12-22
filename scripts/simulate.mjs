@@ -61,8 +61,7 @@ function chooseMove(grid, rng) {
   // Nothing matches: nudge a forged tile up the table with a neutron
   if (captures.length) return { ...captures[Math.floor(rng() * captures.length)], dead: true };
   const hint = findHintMove(grid);
-  if (hint?.type === 'path' && hint.cells.length === 2 &&
-      Math.abs(hint.cells[0][0] - hint.cells[1][0]) + Math.abs(hint.cells[0][1] - hint.cells[1][1]) === 1) {
+  if (hint?.type === 'path') {
     return { type: 'swap', a: hint.cells[0], b: hint.cells[1], dead: true, hinted: true };
   }
   return { type: 'shuffle', dead: true };
